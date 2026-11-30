@@ -769,6 +769,12 @@ export const api = {
 
   // Services
   async getServices(): Promise<ServiceItem[]> {
+    const SERVICE_ORDER: Record<string, number> = {
+      'obras-nuevas-y-reformas': 0,
+      'gestion-integral': 1,
+      'direccion-tecnica': 2,
+    };
+
     if (isSupabaseConfigured()) {
       const supabase = getSupabase();
       if (supabase) {
@@ -778,7 +784,12 @@ export const api = {
             .select('*')
             .order('order_index', { ascending: true });
           if (!error && data && data.length > 0) {
-            const mapped: ServiceItem[] = data.map((s: any, idx: number) => {
+            const sorted = [...data].sort((a: any, b: any) => {
+              const oa = SERVICE_ORDER[a.id] ?? (typeof a.order_index === 'number' ? a.order_index : 99);
+              const ob = SERVICE_ORDER[b.id] ?? (typeof b.order_index === 'number' ? b.order_index : 99);
+              return oa - ob;
+            });
+            const mapped: ServiceItem[] = sorted.map((s: any, idx: number) => {
               const fallback = INITIAL_SERVICES.find((f) => f.id === s.id) || INITIAL_SERVICES[idx];
               return {
                 id: s.id,
@@ -833,6 +844,11 @@ export const api = {
       const supabase = getSupabase();
       if (supabase) {
         try {
+          const serviceOrderMap: Record<string, number> = {
+            'obras-nuevas-y-reformas': 0,
+            'gestion-integral': 1,
+            'direccion-tecnica': 2,
+          };
           const { error } = await supabase.from('services').upsert({
             id,
             title: merged.title,
@@ -844,6 +860,7 @@ export const api = {
               merged.fullDesc || '',
               merged.image || '',
             ],
+            order_index: serviceOrderMap[id] ?? 99,
           });
           if (!error) return { data: merged, persistedTo: 'supabase' };
         } catch (err) {
