@@ -18,6 +18,7 @@ export interface Project {
   location?: string;
   client?: string;
   featured?: boolean;
+  orderIndex?: number;
   status: ProjectStatus;
   gallery?: string[];
   specs?: {

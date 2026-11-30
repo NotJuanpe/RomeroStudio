@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Project } from '../types';
 import { BeforeAfterSlider } from './BeforeAfterSlider';
 import { LazyImage } from './LazyImage';
-import { X, Calendar, Layers, MapPin, CheckCircle2, ArrowRight, Share2, Ruler, ArrowLeftRight } from 'lucide-react';
+import { isVideoUrl } from '../api';
+import { X, ArrowRight, ArrowLeftRight, ChevronLeft, ChevronRight, Play } from 'lucide-react';
 
 interface ProjectDetailModalProps {
   project: Project | null;
@@ -17,28 +18,45 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'fotos' | 'antes-despues'>('fotos');
 
-  const allPhotos = project
+  const allMedia = project
     ? Array.from(
         new Set(
-          [
-            project.heroImage,
-            ...(project.gallery || []),
-            project.detailImage,
-          ].filter(Boolean) as string[]
+          [project.heroImage, ...(project.gallery || [])].filter(Boolean) as string[]
         )
       )
     : [];
 
-  const [activePhoto, setActivePhoto] = useState<string>(project?.heroImage || '');
+  const [activeIndex, setActiveIndex] = useState<number>(0);
 
-  React.useEffect(() => {
+  useEffect(() => {
     setActiveTab('fotos');
-    if (project?.heroImage) {
-      setActivePhoto(project.heroImage);
-    }
-  }, [project?.id, project?.heroImage]);
+    setActiveIndex(0);
+  }, [project?.id]);
+
+  const handlePrev = useCallback(() => {
+    if (allMedia.length <= 1) return;
+    setActiveIndex((prev) => (prev - 1 + allMedia.length) % allMedia.length);
+  }, [allMedia.length]);
+
+  const handleNext = useCallback(() => {
+    if (allMedia.length <= 1) return;
+    setActiveIndex((prev) => (prev + 1) % allMedia.length);
+  }, [allMedia.length]);
+
+  useEffect(() => {
+    if (!project || activeTab !== 'fotos' || allMedia.length <= 1) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') handlePrev();
+      if (e.key === 'ArrowRight') handleNext();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [project, activeTab, allMedia.length, handlePrev, handleNext]);
 
   if (!project) return null;
+
+  const activeMedia = allMedia[activeIndex] || project.heroImage;
+  const activeIsVideo = isVideoUrl(activeMedia);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
@@ -76,9 +94,9 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
             }`}
           >
             <span>Galería & Vistas</span>
-            {allPhotos.length > 1 && (
+            {allMedia.length > 1 && (
               <span className="px-1.5 py-0.5 rounded-full bg-neutral-200 text-neutral-800 text-[10px] font-extrabold">
-                {allPhotos.length}
+                {allMedia.length}
               </span>
             )}
           </button>
@@ -137,60 +155,114 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                 </div>
               </div>
 
-              {/* Hero / Active Image */}
-              <div className="relative rounded-2xl overflow-hidden h-[340px] sm:h-[440px] bg-[#111111] transition-all">
-                <LazyImage
-                  src={activePhoto || project.heroImage}
-                  alt={project.title}
-                  className="w-full h-full object-cover"
-                  containerClassName="w-full h-full"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none"></div>
-                <div className="absolute bottom-6 left-6 right-6 text-white z-10">
-                  <span className="text-xs font-bold tracking-widest uppercase opacity-80 block mb-1">
-                    {project.scope} • {project.year}
-                  </span>
-                  <h4 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                    {project.title}
-                  </h4>
-                  <p className="text-sm opacity-90 mt-1 max-w-2xl font-normal">
-                    {project.description}
-                  </p>
+              {/* Active Media Viewer — uncropped original aspect ratio on clean white background with prev/next arrows */}
+              <div className="space-y-3">
+                <div className="relative rounded-2xl overflow-hidden h-[340px] sm:h-[460px] bg-white border border-[#e5e5e5] flex items-center justify-center">
+                  {activeIsVideo ? (
+                    <video
+                      key={activeMedia}
+                      src={activeMedia}
+                      controls
+                      playsInline
+                      className="w-full h-full object-contain bg-white"
+                    />
+                  ) : (
+                    <LazyImage
+                      src={activeMedia}
+                      alt={project.title}
+                      className="w-full h-full object-contain"
+                      containerClassName="w-full h-full bg-white"
+                    />
+                  )}
+
+                  {/* Left / Right Gallery Navigation Arrows */}
+                  {allMedia.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handlePrev}
+                        aria-label="Imagen anterior"
+                        className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white/95 hover:bg-white text-[#111111] border border-[#e5e5e5] shadow-md flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                      >
+                        <ChevronLeft className="w-5 h-5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleNext}
+                        aria-label="Imagen siguiente"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white/95 hover:bg-white text-[#111111] border border-[#e5e5e5] shadow-md flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                      >
+                        <ChevronRight className="w-5 h-5" />
+                      </button>
+                      <div className="absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full bg-black/75 text-white text-[11px] font-bold tracking-wider backdrop-blur-xs">
+                        {activeIndex + 1} / {allMedia.length}
+                      </div>
+                    </>
+                  )}
                 </div>
+
+                {/* Project Title & Description cleanly below the photo */}
+                {project.description && (
+                  <div className="px-1">
+                    <span className="text-[11px] font-bold tracking-widest uppercase text-[#5e5e5e] block mb-0.5">
+                      {project.scope} • {project.year}
+                    </span>
+                    <p className="text-sm text-[#444748] leading-relaxed">
+                      {project.description}
+                    </p>
+                  </div>
+                )}
               </div>
 
-              {/* Multi-Photo Thumbnails */}
-              {allPhotos.length > 1 && (
+              {/* Multi-Media Thumbnails */}
+              {allMedia.length > 1 && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#5e5e5e]">
-                      Fotografías del Proyecto ({allPhotos.length} fotos)
+                      Galería del Proyecto ({allMedia.length} archivos)
                     </span>
                     <span className="text-[11px] text-neutral-400 font-medium">
-                      Haz clic en cualquier imagen para visualizarla arriba
+                      Usá las flechas o hacé clic en cualquier miniatura
                     </span>
                   </div>
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
-                    {allPhotos.map((photoUrl, idx) => {
-                      const isCurrent = (activePhoto || project.heroImage) === photoUrl;
-                      const isCover = photoUrl === project.heroImage;
+                    {allMedia.map((mediaUrl, idx) => {
+                      const isCurrent = idx === activeIndex;
+                      const isCover = mediaUrl === project.heroImage;
+                      const isVid = isVideoUrl(mediaUrl);
                       return (
                         <button
                           key={idx}
                           type="button"
-                          onClick={() => setActivePhoto(photoUrl)}
-                          className={`relative rounded-xl overflow-hidden aspect-video border-2 transition-all cursor-pointer group ${
+                          onClick={() => setActiveIndex(idx)}
+                          className={`relative rounded-xl overflow-hidden aspect-video border-2 transition-all cursor-pointer group bg-white ${
                             isCurrent
                               ? 'border-black ring-2 ring-black/20 shadow-md scale-[1.02]'
-                              : 'border-transparent opacity-80 hover:opacity-100 hover:border-neutral-300'
+                              : 'border-[#e5e5e5] opacity-80 hover:opacity-100 hover:border-neutral-400'
                           }`}
                         >
-                          <img
-                            src={photoUrl}
-                            alt={`${project.title} foto ${idx + 1}`}
-                            className="w-full h-full object-cover"
-                            referrerPolicy="no-referrer"
-                          />
+                          {isVid ? (
+                            <div className="w-full h-full bg-neutral-900 flex items-center justify-center relative">
+                              <video
+                                src={mediaUrl}
+                                muted
+                                playsInline
+                                className="w-full h-full object-cover opacity-70"
+                              />
+                              <span className="absolute inset-0 flex items-center justify-center">
+                                <span className="w-7 h-7 rounded-full bg-white/90 text-black flex items-center justify-center shadow">
+                                  <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                                </span>
+                              </span>
+                            </div>
+                          ) : (
+                            <img
+                              src={mediaUrl}
+                              alt={`${project.title} foto ${idx + 1}`}
+                              className="w-full h-full object-cover"
+                              referrerPolicy="no-referrer"
+                            />
+                          )}
                           {isCover && (
                             <span className="absolute bottom-1 left-1 bg-black/80 text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider backdrop-blur-xs">
                               Portada
@@ -199,44 +271,6 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                         </button>
                       );
                     })}
-                  </div>
-                </div>
-              )}
-
-              {/* Detail shots grid */}
-              {project.detailImage && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="rounded-2xl overflow-hidden h-64 bg-gray-100 border border-[#e5e5e5]">
-                    <LazyImage
-                      src={project.detailImage}
-                      alt={`${project.title} detalle`}
-                      className="w-full h-full object-cover"
-                      containerClassName="w-full h-full"
-                    />
-                  </div>
-                  <div className="bg-[#f9f9f9] border border-[#e5e5e5] rounded-2xl p-6 flex flex-col justify-between">
-                    <div>
-                      <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#5e5e5e] block mb-2">
-                        Materialidad & Singularidades
-                      </span>
-                      <p className="text-sm text-[#444748] leading-relaxed">
-                        {project.materials}
-                      </p>
-                      {project.location && (
-                        <p className="text-xs text-[#5e5e5e] mt-4 flex items-center gap-1.5 font-medium">
-                          <MapPin className="w-3.5 h-3.5" />
-                          <span>Ubicación: {project.location}</span>
-                        </p>
-                      )}
-                    </div>
-                    <div className="pt-4 border-t border-[#e5e5e5]">
-                      <button
-                        onClick={() => onInquireProject(project.title)}
-                        className="w-full py-2.5 bg-[#111111] hover:bg-black text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer active:scale-95"
-                      >
-                        Consultar por un proyecto similar
-                      </button>
-                    </div>
                   </div>
                 </div>
               )}

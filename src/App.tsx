@@ -227,6 +227,17 @@ export default function App() {
     }
   };
 
+  const handleReorderProjects = async (orderedProjects: Project[]) => {
+    setProjects(orderedProjects);
+    try {
+      const { persistedTo } = await api.reorderProjects(orderedProjects);
+      showToast(`✓ Orden de obras actualizado (${formatPersistLabel(persistedTo)}).`);
+    } catch (e) {
+      console.error('Error reordering projects:', e);
+      showToast('Error al reordenar las obras.');
+    }
+  };
+
   const handleCreateMessage = async (msgData: Omit<ContactMessage, 'id' | 'date' | 'status'>) => {
     const tempId = `msg-${Date.now()}`;
     const optimisticMsg: ContactMessage = {
@@ -390,6 +401,7 @@ export default function App() {
               onAddProject={handleAddProject}
               onUpdateProject={handleUpdateProject}
               onDeleteProject={handleDeleteProject}
+              onReorderProjects={handleReorderProjects}
               onSelectProject={setSelectedProject}
               onToggleMessageStatus={handleToggleMessageStatus}
               onDeleteMessage={handleDeleteMessage}

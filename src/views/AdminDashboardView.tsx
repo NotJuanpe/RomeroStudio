@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Project, ContactMessage, ServiceItem, ProjectCategory, ProjectStatus, SiteSettings, SiteStats, ScreenView, ProcessStep } from '../types';
-import { api, DEFAULT_PROCESS_STEPS, DEFAULT_FOOTER_SPECIALTIES } from '../api';
+import { api, DEFAULT_PROCESS_STEPS, DEFAULT_FOOTER_SPECIALTIES, isVideoUrl } from '../api';
 import {
   LayoutDashboard,
   FolderKanban,
@@ -53,6 +53,7 @@ interface AdminDashboardViewProps {
   onAddProject: (project: Project) => void;
   onUpdateProject: (id: string, updates: Partial<Project>) => void;
   onDeleteProject: (projectId: string) => void;
+  onReorderProjects?: (orderedProjects: Project[]) => void;
   onSelectProject: (project: Project) => void;
   onToggleMessageStatus: (messageId: string) => void;
   onDeleteMessage: (messageId: string) => void;
@@ -73,6 +74,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   onAddProject,
   onUpdateProject,
   onDeleteProject,
+  onReorderProjects,
   onSelectProject,
   onToggleMessageStatus,
   onDeleteMessage,
@@ -115,17 +117,27 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [isUploadingEditBefore, setIsUploadingEditBefore] = useState(false);
   const [isUploadingEditAfter, setIsUploadingEditAfter] = useState(false);
 
-  // Multi-upload helper for project gallery
+  const handleMoveProject = (index: number, direction: 'up' | 'down') => {
+    if (!onReorderProjects) return;
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= projects.length) return;
+    const next = [...projects];
+    const [moved] = next.splice(index, 1);
+    next.splice(targetIndex, 0, moved);
+    onReorderProjects(next);
+  };
+
+  // Multi-upload helper for project gallery (photos & videos)
   const handleUploadMultiFiles = async (files: FileList | null, target: 'new' | 'edit') => {
     if (!files || files.length === 0) return;
     setIsUploadingGallery(true);
     const fileArray = Array.from(files);
-    setUploadProgressText(`Subiendo ${fileArray.length} ${fileArray.length === 1 ? 'imagen' : 'imágenes'}...`);
+    setUploadProgressText(`Subiendo ${fileArray.length} ${fileArray.length === 1 ? 'archivo' : 'archivos'}...`);
 
     try {
       const uploadedUrls: string[] = [];
       for (let i = 0; i < fileArray.length; i++) {
-        setUploadProgressText(`Subiendo foto ${i + 1} de ${fileArray.length}...`);
+        setUploadProgressText(`Subiendo archivo ${i + 1} de ${fileArray.length}...`);
         const res = await api.uploadProjectImage(fileArray[i]);
         if (res.url) {
           uploadedUrls.push(res.url);
@@ -700,7 +712,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#f3f3f3]">
-                    {projects.slice(0, 5).map((proj) => (
+                    {projects.map((proj, projIdx) => (
                       <tr key={proj.id} className="hover:bg-[#fcfcfc] transition-colors">
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3">
@@ -738,7 +750,29 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                          <div className="flex items-center justify-end gap-1">
+                            {onReorderProjects && (
+                              <div className="flex items-center gap-0.5 mr-1 border-r border-[#e5e5e5] pr-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleMoveProject(projIdx, 'up')}
+                                  disabled={projIdx === 0}
+                                  className="p-1.5 text-[#5e5e5e] hover:text-black hover:bg-[#f3f3f3] disabled:opacity-30 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed"
+                                  title="Subir en el orden"
+                                >
+                                  <ArrowUp className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleMoveProject(projIdx, 'down')}
+                                  disabled={projIdx === projects.length - 1}
+                                  className="p-1.5 text-[#5e5e5e] hover:text-black hover:bg-[#f3f3f3] disabled:opacity-30 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed"
+                                  title="Bajar en el orden"
+                                >
+                                  <ArrowDown className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            )}
                             <button
                               onClick={() => setEditingProject(proj)}
                               className="p-1.5 text-[#5e5e5e] hover:text-black hover:bg-[#f3f3f3] rounded-lg transition-colors cursor-pointer"
@@ -846,7 +880,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {projects.map((proj) => (
+              {projects.map((proj, projIdx) => (
                 <div
                   key={proj.id}
                   className="bg-white rounded-2xl border border-[#e5e5e5] overflow-hidden shadow-xs flex flex-col justify-between"
@@ -879,13 +913,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="p-5 pt-0 border-t border-[#f3f3f3] flex items-center justify-between">
+                  <div className="p-5 pt-3 border-t border-[#f3f3f3] flex items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
                       <button
                         onClick={() => onSelectProject(proj)}
                         className="text-xs font-bold text-[#111111] hover:underline cursor-pointer"
                       >
-                        Ver Ficha
+                        Ver Galería
                       </button>
                       <button
                         onClick={() => setEditingProject(proj)}
@@ -895,13 +929,37 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         <span>Editar</span>
                       </button>
                     </div>
-                    <button
-                      onClick={() => onDeleteProject(proj.id)}
-                      className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                      title="Eliminar Proyecto"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      {onReorderProjects && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleMoveProject(projIdx, 'up')}
+                            disabled={projIdx === 0}
+                            className="p-1.5 text-[#5e5e5e] hover:text-black hover:bg-[#f3f3f3] disabled:opacity-30 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed"
+                            title="Mover hacia arriba"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMoveProject(projIdx, 'down')}
+                            disabled={projIdx === projects.length - 1}
+                            className="p-1.5 text-[#5e5e5e] hover:text-black hover:bg-[#f3f3f3] disabled:opacity-30 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed"
+                            title="Mover hacia abajo"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
+                      <button
+                        onClick={() => onDeleteProject(proj.id)}
+                        className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                        title="Eliminar Proyecto"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -2403,11 +2461,11 @@ CREATE POLICY "Subida admin renders" ON storage.objects FOR INSERT TO authentica
                 <div className="flex flex-col sm:flex-row gap-2.5">
                   <label className="flex-1 cursor-pointer px-4 py-3 bg-neutral-900 hover:bg-black text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-xs active:scale-98">
                     <ImagePlus className="w-4 h-4" />
-                    <span>{isUploadingGallery ? uploadProgressText : 'Subir varias fotos a la vez'}</span>
+                    <span>{isUploadingGallery ? uploadProgressText : 'Subir fotos o videos a la vez'}</span>
                     <input
                       type="file"
                       multiple
-                      accept="image/*"
+                      accept="image/*,video/mp4,video/webm,video/quicktime"
                       className="hidden"
                       disabled={isUploadingGallery}
                       onChange={(e) => {
@@ -2511,14 +2569,23 @@ CREATE POLICY "Subida admin renders" ON storage.objects FOR INSERT TO authentica
                           className="bg-white p-2.5 rounded-xl border border-neutral-200 shadow-2xs flex items-center gap-3"
                         >
                           <div className="w-16 h-16 rounded-lg overflow-hidden border border-neutral-200 bg-neutral-100 shrink-0 relative">
-                            <img
-                              src={imgUrl}
-                              alt={`Foto ${idx + 1}`}
-                              className="w-full h-full object-cover"
-                              referrerPolicy="no-referrer"
-                            />
+                            {isVideoUrl(imgUrl) ? (
+                              <video
+                                src={imgUrl}
+                                muted
+                                playsInline
+                                className="w-full h-full object-cover bg-neutral-900"
+                              />
+                            ) : (
+                              <img
+                                src={imgUrl}
+                                alt={`Foto ${idx + 1}`}
+                                className="w-full h-full object-cover"
+                                referrerPolicy="no-referrer"
+                              />
+                            )}
                             <span className="absolute bottom-0.5 right-0.5 bg-black/75 text-white text-[9px] px-1 rounded font-bold">
-                              #{idx + 2}
+                              {isVideoUrl(imgUrl) ? 'VID' : `#${idx + 2}`}
                             </span>
                           </div>
 
@@ -2805,11 +2872,11 @@ CREATE POLICY "Subida admin renders" ON storage.objects FOR INSERT TO authentica
                 <div className="flex flex-col sm:flex-row gap-2.5">
                   <label className="flex-1 cursor-pointer px-4 py-3 bg-neutral-900 hover:bg-black text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-xs active:scale-98">
                     <ImagePlus className="w-4 h-4" />
-                    <span>{isUploadingGallery ? uploadProgressText : 'Subir varias fotos a la vez'}</span>
+                    <span>{isUploadingGallery ? uploadProgressText : 'Subir fotos o videos a la vez'}</span>
                     <input
                       type="file"
                       multiple
-                      accept="image/*"
+                      accept="image/*,video/mp4,video/webm,video/quicktime"
                       className="hidden"
                       disabled={isUploadingGallery}
                       onChange={(e) => {
@@ -2930,14 +2997,23 @@ CREATE POLICY "Subida admin renders" ON storage.objects FOR INSERT TO authentica
                           className="bg-white p-2.5 rounded-xl border border-neutral-200 shadow-2xs flex items-center gap-3 group hover:border-neutral-400 transition-all"
                         >
                           <div className="w-16 h-16 rounded-lg overflow-hidden border border-neutral-200 bg-neutral-100 shrink-0 relative">
-                            <img
-                              src={imgUrl}
-                              alt={`Foto ${idx + 1}`}
-                              className="w-full h-full object-cover"
-                              referrerPolicy="no-referrer"
-                            />
+                            {isVideoUrl(imgUrl) ? (
+                              <video
+                                src={imgUrl}
+                                muted
+                                playsInline
+                                className="w-full h-full object-cover bg-neutral-900"
+                              />
+                            ) : (
+                              <img
+                                src={imgUrl}
+                                alt={`Foto ${idx + 1}`}
+                                className="w-full h-full object-cover"
+                                referrerPolicy="no-referrer"
+                              />
+                            )}
                             <span className="absolute bottom-0.5 right-0.5 bg-black/75 text-white text-[9px] px-1 rounded font-bold">
-                              #{idx + 2}
+                              {isVideoUrl(imgUrl) ? 'VID' : `#${idx + 2}`}
                             </span>
                           </div>
 

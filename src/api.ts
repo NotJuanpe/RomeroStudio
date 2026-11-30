@@ -70,6 +70,19 @@ export const DEFAULT_SETTINGS: SiteSettings = {
 
 export type PersistenceTarget = 'supabase' | 'server' | 'local';
 
+export function isVideoUrl(url?: string): boolean {
+  if (!url) return false;
+  const clean = url.split('?')[0].toLowerCase();
+  return (
+    clean.startsWith('data:video/') ||
+    clean.endsWith('.mp4') ||
+    clean.endsWith('.webm') ||
+    clean.endsWith('.mov') ||
+    clean.endsWith('.m4v') ||
+    clean.endsWith('.ogg')
+  );
+}
+
 const STORAGE_KEYS = {
   settings: 'romero_cms_settings_v1',
   projects: 'romero_cms_projects_v1',
@@ -197,6 +210,7 @@ function mapSupabaseProject(item: any): Project {
     location: item.location || 'Buenos Aires, Argentina',
     client: details.client || 'Privado',
     featured: details.featured ?? true,
+    orderIndex: typeof details.orderIndex === 'number' ? details.orderIndex : undefined,
     status: item.status || 'En curso',
     gallery,
     specs: details.specs || undefined,
@@ -231,6 +245,7 @@ function toSupabaseProjectRow(project: Partial<Project>, id: string) {
       gallery: project.gallery || [],
       client: project.client || 'Privado',
       featured: project.featured ?? true,
+      orderIndex: typeof project.orderIndex === 'number' ? project.orderIndex : undefined,
       specs: project.specs || {},
     },
   };
@@ -336,15 +351,33 @@ export const api = {
     };
   },
 
-  // Storage / Upload helper
+  // Storage / Upload helper (images & videos)
   async uploadProjectImage(
     file: File,
     options?: { preserveTransparency?: boolean; maxWidth?: number; folder?: string }
   ): Promise<{ url: string | null; error: string | null }> {
+    const isVideo = file.type.startsWith('video/');
+    const folder = options?.folder || (isVideo ? 'videos' : 'renders');
+
     if (isSupabaseConfigured()) {
-      const uploaded = await uploadProjectImageToSupabase(file, options?.folder || 'renders');
+      const uploaded = await uploadProjectImageToSupabase(file, folder);
       if (uploaded.url) return uploaded;
-      console.warn('Supabase upload failed, falling back to optimized inline image:', uploaded.error);
+      console.warn('Supabase upload failed:', uploaded.error);
+      if (isVideo) {
+        return { url: null, error: uploaded.error || 'No se pudo subir el video a Supabase Storage.' };
+      }
+    }
+
+    if (isVideo) {
+      if (file.size > 15 * 1024 * 1024) {
+        return { url: null, error: 'El video supera 15 MB para modo local. Conectá Supabase Storage para archivos más grandes.' };
+      }
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve({ url: reader.result as string, error: null });
+        reader.onerror = () => resolve({ url: null, error: 'Error al leer el video' });
+        reader.readAsDataURL(file);
+      });
     }
 
     try {
@@ -387,7 +420,11 @@ export const api = {
             .select('*')
             .order('created_at', { ascending: false });
           if (!error && data && data.length > 0) {
-            const mapped = data.map(mapSupabaseProject);
+            const mapped = data.map(mapSupabaseProject).sort((a, b) => {
+              const oa = typeof a.orderIndex === 'number' ? a.orderIndex : Number.MAX_SAFE_INTEGER;
+              const ob = typeof b.orderIndex === 'number' ? b.orderIndex : Number.MAX_SAFE_INTEGER;
+              return oa - ob;
+            });
             writeLocal(STORAGE_KEYS.projects, mapped);
             return mapped;
           }
@@ -538,6 +575,45 @@ export const api = {
     }
 
     return { success: true, persistedTo: 'local' };
+  },
+
+  async reorderProjects(
+    orderedProjects: Project[]
+  ): Promise<{ data: Project[]; persistedTo: PersistenceTarget }> {
+    const withOrder = orderedProjects.map((p, idx) => ({ ...p, orderIndex: idx }));
+    writeLocal(STORAGE_KEYS.projects, withOrder);
+
+    if (isSupabaseConfigured()) {
+      const supabase = getSupabase();
+      if (supabase) {
+        try {
+          const rows = withOrder.map((p) => toSupabaseProjectRow(p, p.id));
+          const { error } = await supabase.from('projects').upsert(rows);
+          if (!error) {
+            return { data: withOrder, persistedTo: 'supabase' };
+          }
+          console.warn('Supabase project reorder error:', error);
+        } catch (e) {
+          console.warn('Could not reorder Supabase projects:', e);
+        }
+      }
+    }
+
+    // Update each project on local Express backend if available
+    let serverOk = false;
+    for (const proj of withOrder) {
+      const res = await fetchJson<Project>(`/api/projects/${proj.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderIndex: proj.orderIndex }),
+      });
+      if (res) serverOk = true;
+    }
+    if (serverOk) {
+      return { data: withOrder, persistedTo: 'server' };
+    }
+
+    return { data: withOrder, persistedTo: 'local' };
   },
 
   // Messages
