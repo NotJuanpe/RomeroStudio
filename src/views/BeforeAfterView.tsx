@@ -109,9 +109,6 @@ export const BeforeAfterView: React.FC<BeforeAfterViewProps> = ({
                         Pre-Intervención (Estado Inicial)
                       </div>
                     </div>
-                    <p className="text-xs text-[#5e5e5e] px-1">
-                      Compartimentación excesiva, acabados deteriorados y déficit lumínico severo.
-                    </p>
                   </div>
 
                   {/* After */}
@@ -127,54 +124,9 @@ export const BeforeAfterView: React.FC<BeforeAfterViewProps> = ({
                         Post-Intervención (Obra Terminada)
                       </div>
                     </div>
-                    <p className="text-xs text-[#5e5e5e] px-1">
-                      Continuidad espacial diáfana, integración con el exterior y acabados nobles.
-                    </p>
                   </div>
                 </div>
               )}
-
-              {/* Technical Analysis Cards */}
-              <div className="mt-8 pt-8 border-t border-[#f3f3f3] grid grid-cols-1 md:grid-cols-3 gap-6">
-                {/* 1. Diagnóstico previo */}
-                <div className="p-5 bg-[#f9f9f9] rounded-2xl border border-[#e5e5e5]">
-                  <div className="flex items-center gap-2 text-amber-800 font-bold text-xs uppercase tracking-wider mb-2">
-                    <AlertTriangle className="w-4 h-4" />
-                    <span>Diagnóstico Inicial</span>
-                  </div>
-                  <ul className="space-y-1.5 text-xs text-[#444748]">
-                    <li>• Tabiques ciegos que obstaculizaban la iluminación cenital.</li>
-                    <li>• Instalaciones eléctricas y de fontanería obsoletas.</li>
-                    <li>• Aislamiento térmico deficiente en carpinterías.</li>
-                  </ul>
-                </div>
-
-                {/* 2. Intervención Técnica */}
-                <div className="p-5 bg-[#f9f9f9] rounded-2xl border border-[#e5e5e5]">
-                  <div className="flex items-center gap-2 text-[#111111] font-bold text-xs uppercase tracking-wider mb-2">
-                    <Layers className="w-4 h-4" />
-                    <span>Intervención Realizada</span>
-                  </div>
-                  <ul className="space-y-1.5 text-xs text-[#444748]">
-                    <li>• Apeos estructurales con vigas de acero laminado vistas.</li>
-                    <li>• Sustitución integral por carpinterías con rotura de puente térmico.</li>
-                    <li>• Suelos continuos de microcemento y revestimientos de roble.</li>
-                  </ul>
-                </div>
-
-                {/* 3. Resultados Obtenidos */}
-                <div className="p-5 bg-[#f9f9f9] rounded-2xl border border-[#e5e5e5]">
-                  <div className="flex items-center gap-2 text-emerald-700 font-bold text-xs uppercase tracking-wider mb-2">
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Resultados & Confort</span>
-                  </div>
-                  <ul className="space-y-1.5 text-xs text-[#444748]">
-                    <li>• +80% de ganancia en luz natural diurna directa.</li>
-                    <li>• Reducción del 45% en consumo energético de climatización.</li>
-                    <li>• Revalorización patrimonial inmediata del inmueble.</li>
-                  </ul>
-                </div>
-              </div>
 
               {/* Bottom bar */}
               <div className="mt-8 pt-6 border-t border-[#f3f3f3] flex flex-col sm:flex-row items-center justify-between gap-4">

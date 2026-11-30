@@ -252,11 +252,6 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                 subtitle="Deslizá el cursor o tocá para comparar el estado previo y la obra finalizada"
                 heightClass="max-h-[480px]"
               />
-              <div className="p-4 bg-[#f9f9f9] rounded-xl border border-[#e5e5e5] text-xs text-[#5e5e5e]">
-                <p className="leading-relaxed">
-                  <strong>Intervención técnica:</strong> Consolidación estructural de forjados, apertura de vanos perimetrales para captación de luz natural, sustitución de carpinterías con rotura de puente térmico y nueva red de instalaciones de alta eficiencia.
-                </p>
-              </div>
             </div>
           )}
         </div>
