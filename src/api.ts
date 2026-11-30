@@ -204,7 +204,7 @@ function mapSupabaseProject(item: any): Project {
     scope: details.scope || 'Obra Nueva',
     materials: details.materials || 'Materiales nobles seleccionados',
     heroImage,
-    detailImage: details.detailImage || gallery[0] || undefined,
+    detailImage: gallery[0] || undefined,
     beforeImage: details.beforeImage || undefined,
     afterImage: details.afterImage || undefined,
     location: item.location || 'Buenos Aires, Argentina',

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Project, ProjectCategory } from '../types';
 import { BeforeAfterSlider } from '../components/BeforeAfterSlider';
 import { LazyImage } from '../components/LazyImage';
+import { isVideoUrl } from '../api';
 import {
   Search,
   Filter,
@@ -181,25 +182,29 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Sub-grid: Detail photo + Before & After Card */}
+                  {/* Sub-grid: Secondary gallery photo + Before & After Card */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Detail image */}
-                    {casaDelOlmo.detailImage && (
-                      <div
-                        onClick={() => onSelectProject(casaDelOlmo)}
-                        className="relative h-56 rounded-2xl overflow-hidden cursor-pointer group bg-neutral-100 border border-[#e5e5e5]"
-                      >
-                        <LazyImage
-                          src={casaDelOlmo.detailImage}
-                          alt="Detalle escalera y ladrillo"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                          containerClassName="w-full h-full"
-                        />
-                        <div className="absolute bottom-3 left-3 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-md text-[10px] font-extrabold text-[#111111] z-10">
-                          Detalle Constructivo • Ladrillo & Madera
+                    {/* Secondary gallery image (uses client's own gallery photo) */}
+                    {(() => {
+                      const secondaryImg = (casaDelOlmo.gallery || []).find((u) => u && !isVideoUrl(u));
+                      if (!secondaryImg) return null;
+                      return (
+                        <div
+                          onClick={() => onSelectProject(casaDelOlmo)}
+                          className="relative h-56 rounded-2xl overflow-hidden cursor-pointer group bg-neutral-100 border border-[#e5e5e5]"
+                        >
+                          <LazyImage
+                            src={secondaryImg}
+                            alt={`${casaDelOlmo.title} - Vista de galería`}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            containerClassName="w-full h-full"
+                          />
+                          <div className="absolute bottom-3 left-3 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-md text-[10px] font-extrabold text-[#111111] z-10">
+                            Vista de Galería
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
 
                     {/* Interactive Before & After Card */}
                     {casaDelOlmo.beforeImage && (
@@ -225,7 +230,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                             Comparativa Espacial
                           </h4>
                           <p className="text-xs text-neutral-300 mt-1 line-clamp-2">
-                            Ver estado pre-existente tabicado frente al nuevo espacio integrado.
+                            Ver estado previo frente a la obra terminada.
                           </p>
                         </div>
 
@@ -269,27 +274,31 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                       containerClassName="w-full h-full"
                     />
                     <div className="absolute top-4 left-4 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-white text-[10px] font-bold uppercase tracking-wider z-10">
-                      Espacio Corporativo Diáfano
+                      Vista Principal
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {estudioNorte.detailImage && (
-                      <div
-                        onClick={() => onSelectProject(estudioNorte)}
-                        className="relative h-56 rounded-2xl overflow-hidden cursor-pointer group bg-neutral-100 border border-[#e5e5e5]"
-                      >
-                        <LazyImage
-                          src={estudioNorte.detailImage}
-                          alt="Detalle mobiliario y diseño"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                          containerClassName="w-full h-full"
-                        />
-                        <div className="absolute bottom-3 left-3 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-md text-[10px] font-extrabold text-[#111111] z-10">
-                          Mobiliario Integrado a Medida
+                    {(() => {
+                      const secondaryImg = (estudioNorte.gallery || []).find((u) => u && !isVideoUrl(u));
+                      if (!secondaryImg) return null;
+                      return (
+                        <div
+                          onClick={() => onSelectProject(estudioNorte)}
+                          className="relative h-56 rounded-2xl overflow-hidden cursor-pointer group bg-neutral-100 border border-[#e5e5e5]"
+                        >
+                          <LazyImage
+                            src={secondaryImg}
+                            alt={`${estudioNorte.title} - Vista de galería`}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            containerClassName="w-full h-full"
+                          />
+                          <div className="absolute bottom-3 left-3 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-md text-[10px] font-extrabold text-[#111111] z-10">
+                            Vista de Galería
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
 
                     {estudioNorte.beforeImage && (
                       <div
@@ -298,7 +307,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                       >
                         <div className="absolute inset-0 opacity-30 group-hover:opacity-40 transition-opacity">
                           <LazyImage
-                            src={estudioNorte.heroImage}
+                            src={estudioNorte.afterImage || estudioNorte.heroImage}
                             alt="Comparativa"
                             className="w-full h-full object-cover"
                             containerClassName="w-full h-full"
@@ -312,7 +321,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                             Antes y Después
                           </h4>
                           <p className="text-xs text-neutral-300 mt-1 line-clamp-2">
-                            De estructura de hormigón en bruto a oficinas corporativas operativas.
+                            Ver estado previo frente a la obra terminada.
                           </p>
                         </div>
                         <div className="relative z-10 pt-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-emerald-400">
